@@ -57,9 +57,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
-                StatsOverview::class,
-                TaskTeams::class,
-                TaskList::class,
+                //StatsOverview::class,
+                //TaskTeams::class,
+                //TaskList::class,
             ])
             ->middleware([
                 EncryptCookies::class,

@@ -30,7 +30,7 @@ class TaskResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-       return 'Tareas Activas' . (Task::where('status', 1)->where('expired_at', '<', now())->exists()?'⚠️':'');
+       return 'Tareas Activas'; //. (Task::where('status', 1));//->where('expired_at', '<', now())->exists()?'⚠️':'');
     }
 
 

@@ -20,6 +20,6 @@ class DatabaseSeeder extends Seeder
         //$this->call(SpaceCategorySeeder::class);
         //$this->call(SpaceSeeder::class);
         //$this->call(MaintenanceFrequencySeeder::class);
-        $this->call(ServiceTypeSeeder::class);
+        //$this->call(ServiceTypeSeeder::class);
     }
 }

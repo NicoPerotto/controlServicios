@@ -20,7 +20,7 @@ class TaskList extends BaseWidget
         public function table(Table $table): Table
         {
  
-            $tasks = Task::where('status',2)->orderBy('expired_at');
+            $tasks = Task::where('status',2);//)->orderBy('expired_at');
 
             return $table
                 ->query($tasks) // Usamos los resultados de la consulta

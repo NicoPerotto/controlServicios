@@ -28,16 +28,16 @@ class UserSeeder extends Seeder
             'name' => 'Estandar Auditor',
             'email' => 'auditor@auditor.com',
             'email_verified_at' => Carbon::now(),
-            'password' => Hash::make('auditor'), // Clave encriptada
+            'password' => Hash::make('Audior'), // Clave encriptada
         ]);
         $auditor->assignRole('Auditor'); // Asignar rol de Auditor
 
         $supervisor = User::create([
-            'name' => 'Estandar Supervisor',
-            'email' => 'supervisor@supervisor.com',
+            'name' => 'Estandar Usuario',
+            'email' => 'usuario@usuario.com',
             'email_verified_at' => Carbon::now(),
-            'password' => Hash::make('supervisor'), // Clave encriptada
+            'password' => Hash::make('usuario'), // Clave encriptada
         ]);
-        $supervisor->assignRole('Supervisor'); // Asignar rol de Supervisor
+        $supervisor->assignRole('Usuario'); // Asignar rol de Supervisor
     }
 }

@@ -13,7 +13,7 @@ class RolesSeeder extends Seeder
     public function run(): void
     {
         // Roles que se van a crear
-        $roles = ['Administrador', 'Auditor', 'Supervisor'];
+        $roles = ['Administrador', 'Auditor', 'Usuario'];
 
         // Crear cada rol si no existe
         foreach ($roles as $roleName) {

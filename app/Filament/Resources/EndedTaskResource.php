@@ -45,8 +45,8 @@ class EndedTaskResource extends Resource
                     ->numeric(),
                 Forms\Components\DateTimePicker::make('started_at')
                     ->required(),
-                Forms\Components\DateTimePicker::make('expired_at')
-                    ->required(),
+               // Forms\Components\DateTimePicker::make('expired_at')
+                //    ->required(),
                 Forms\Components\DateTimePicker::make('closed_at'),
                 Forms\Components\TextInput::make('passed_days')
                     ->numeric(),
