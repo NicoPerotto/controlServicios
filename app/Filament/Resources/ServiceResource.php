@@ -20,6 +20,9 @@ use App\Models\ServiceType;
 use App\Models\Space;
 
 use Closure;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
+use Illuminate\Support\Str;
 
 
 class ServiceResource extends Resource
@@ -28,63 +31,29 @@ class ServiceResource extends Resource
 
     public static ?string $label = 'Servicio';
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
-    protected static ?string $navigationGroup = 'Espacios y Servicios';
-    protected static ?int $navigationSort = 4;
+    protected static ?string $navigationGroup = 'Administración';
+    protected static ?int $navigationSort = 3;
 
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                // Relación con "ServiceType"
-                Forms\Components\Select::make('service_type_id')
-                    ->label('Tipo de Servicio')
-                    ->options(ServiceType::where('status',1)->pluck('name', 'id'))
-                    ->reactive() // Hace que el campo sea reactivo
-                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                        static::generateDescription($get, $set);
-                    })
+                Forms\Components\TextInput::make('name')
+                    ->label('Nombre')
+                    ->afterStateUpdated(fn (Set $set, Get $get) => static::slugger($set,$get))
+                    ->unique(ignoreRecord:true)
+                    ->validationMessages(['unique' => 'Ese Servicio ya está registrado!.'])
                     ->required()
-                    ->searchable() // Permite buscar entre los tipos de servicios
-                    , 
-                
-                // Relación con "Space"
-                Forms\Components\Select::make('space_id')
-                    ->label('Espacio')
-                    // determinar espacios que no tengan el tipo de servicio ya asignado a otro servicio
-                    ->options(function (callable $get) {
-                        $serviceTypeId = $get('service_type_id');
-                        return Space::where('status',1)->whereDoesntHave('services', function ($query) use ($serviceTypeId) {
-                            $query ->where('service_type_id', $serviceTypeId);
-                        })->orWhere('id', $get('space_id')) // Incluye el espacio actual si está en edición
-                        ->pluck('detail', 'id');
-                    })
-                    ->reactive() // Hace que el campo sea reactivo
-                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                        static::generateDescription($get, $set);
-                    })
-                    ->searchable()
+                    ->maxLength(255),
+                Forms\Components\Hidden::make('slug')
+                    ->disabled()
+                    ->dehydrated()
                     ->required()
-                    ,
-
+                    ->unique(ignoreRecord:true),
                 Forms\Components\Textarea::make('description')
                     ->label('Descripción del Servicio')
-                    ->columnSpanFull()
-                    ->readonly()
-                    // ->disabled() 
-                    ->rule(static function (Forms\Get $get, Forms\Components\Component $component): Closure {
-
-                        return static function (string $attribute, $value, Closure $fail) use ($get, $component) {
-                            $existingService = Service::where('service_type_id', $get('service_type_id'))
-                                ->where('space_id', $get('space_id'))
-                                ->first();
-
-                            if ($existingService && $existingService->getKey() !== $component->getRecord()?->getKey()) {
-                                $fail("La combinación de Tipo de Servicio y Espacio ya existe.");
-                            }
-                        };
-                    }),
-
+                    ->columnSpanFull(),
                 Forms\Components\ToggleButtons::make('status')
                     ->label('Estatus')
                     ->options([
@@ -123,50 +92,22 @@ class ServiceResource extends Resource
                 ->disabled(fn($record) => $record && $record->status == 3);
     }
 
-    public static function generateDescription(callable $get, callable $set)
-    {
-        // Obtener los valores de cada campo individualmente
-        $serviceTypeId = $get('service_type_id');
-        $spaceId = $get('space_id');
-
-        // Obtener los textos correspondientes para cada valor seleccionado
-        $serviceType = ServiceType::find($serviceTypeId)?->name ?? '';
-        $space = Space::find($spaceId)?->detail ?? '';
-
-        // Generar la descripción
-        $description = "Servicio de {$serviceType} en {$space}.";
-
-        // Actualizar el campo de descripción con el valor generado
-        $set('description', $description);
-    }
 
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
-
+                // Columna para mostrar el nombre del tipo de servicio
+                Tables\Columns\TextColumn::make('name')
+                    ->label('Servicio')
+                    ->sortable()
+                    ->searchable(),
                 // Columna para mostrar la descripción del servicio
                 Tables\Columns\TextColumn::make('description')
                     ->label('Descripción')
                     ->sortable()
-                    ->searchable(),
-                
-                // Columna para mostrar el nombre del tipo de servicio
-                Tables\Columns\TextColumn::make('serviceType.name')
-                    ->label('Tipo de Servicio')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->sortable()
-                    ->searchable()
-                    ,
-
-                // Columna para mostrar el detalle del espacio
-                Tables\Columns\TextColumn::make('space.detail')
-                    ->label('Espacio')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->sortable()
-                    ->searchable()
-                    ,
-
+                    ->wrap(20),
+            
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estatus')
                     ->formatStateUsing(function ($state) {
@@ -204,16 +145,7 @@ class ServiceResource extends Resource
                     ,
             ])
             ->filters([
-                SelectFilter::make('service_type_id')
-                    ->label('Tipo de Servicio')
-                    ->options(ServiceType::pluck('name', 'id')->toArray()),
-                    SelectFilter::make('status')
-                    ->label('Estado')
-                    ->options([
-                        1 => 'Activo',
-                        2 => 'Pausa',
-                        3 => 'Inactivo',
-                    ])
+
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
@@ -228,6 +160,11 @@ class ServiceResource extends Resource
         return [
             //
         ];
+    }
+
+    public static function slugger(Set $set, Get $get): void
+    {
+        $set('slug', Str::slug( $get('name')));
     }
 
     public static function getPages(): array

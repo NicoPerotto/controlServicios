@@ -19,8 +19,7 @@ class MetricasResource extends Resource
     protected static ?string $model = Team::class;
     protected static ?string $label = 'Metricas';
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
-    protected static ?string $navigationGroup = 'Administración';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 2;
 
     public static function getEloquentQuery(): Builder
     {

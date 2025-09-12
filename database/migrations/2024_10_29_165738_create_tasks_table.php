@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('assignment_id')->constrained('assignments');
             $table->timestamp('send_at');
-            $table->timestamp('closed_at')->nullable();
+            $table->timestamp('certificated_at')->nullable();
             $table->string('photos')->nullable();
             $table->text('supervisor_comments')->nullable();
             $table->text('auditor_comments')->nullable();

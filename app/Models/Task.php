@@ -12,7 +12,7 @@ class Task extends Model
     protected $fillable = [
         'assignment_id', 
         'send_at', 
-        'closed_at',
+        'certificated_at',
 
         'supervisor_id',
         'auditor_id',

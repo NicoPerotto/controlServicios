@@ -56,7 +56,8 @@ class TeamResource extends Resource
                     ->unique(ignoreRecord:true)
                     ->validationMessages(['unique' => 'Ese Equipo ya está registrado!.'])
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->columnSpanFull(),
                 Forms\Components\Hidden::make('slug')
                     ->disabled()
                     ->dehydrated()
@@ -138,14 +139,7 @@ class TeamResource extends Resource
                     ->label('Nombre')
                     ->searchable()
                     ->sortable(),
-               /* Tables\Columns\TextColumn::make('team_id')
-                    ->label('Padre')
-                    ->getStateUsing(function ($record) {
-                        $team = Team::find($record->team_id);
-                        return $team ? $team->name : null; // Devuelve null explícitamente si no hay un equipo
-                    })
-                    ->sortable(),*/
-                Tables\Columns\TextColumn::make('status')
+                  Tables\Columns\TextColumn::make('status')
                     ->label('Estatus')
                     ->formatStateUsing(function ($state) {
                         return match ($state) {
@@ -182,9 +176,7 @@ class TeamResource extends Resource
             ])
             ->bulkActions([
 
-            ])
-            ->defaultSort('team_id');
-            
+            ]);            
     }
 
     public static function slugger(Set $set, Get $get): void

@@ -4,7 +4,6 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\AssignmentResource\Pages;
 use App\Filament\Resources\AssignmentResource\RelationManagers;
-use App\Filament\Services\AssignmentFormSchema;
 use Filament\Forms\Form;
 use Filament\Forms;
 use Filament\Resources\Resource;
@@ -13,21 +12,23 @@ use Filament\Tables\Table;
 use Filament\Tables\Filters\SelectFilter;
 
 use App\Models\Assignment;
-use App\Models\MaintenanceFrequency;
 use App\Models\Team;
 use App\Models\Service;
 use Carbon\Carbon;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\Component;
+use Filament\Forms\Get;
 use Filament\Forms\Set;
+use Illuminate\Support\Str;
+
 
 class AssignmentResource extends Resource
 {
     protected static ?string $model = Assignment::class;
     protected static ?string $label = 'Asignaciones';
     protected static ?string $navigationIcon = 'heroicon-o-arrow-down-on-square-stack';
-    protected static ?string $navigationGroup = 'Tareas';
-    protected static ?int $navigationSort = 1;
+    protected static ?string $navigationGroup = 'Administración';
+    protected static ?int $navigationSort = 4;
     
 
 
@@ -35,8 +36,22 @@ class AssignmentResource extends Resource
     {
         return $form
             ->schema([
+            Forms\Components\TextInput::make('name')
+                    ->label('Nombre')
+                    ->unique(ignoreRecord:true)
+                    ->validationMessages(['unique' => 'Ese Equipo ya está registrado!.'])
+                    ->required()
+                    ->maxLength(255)
+                    ->readOnly()
+                    ->columnSpanFull(),
+                Forms\Components\Hidden::make('slug')
+                    ->disabled()
+                    ->dehydrated()
+                    ->required()
+                    ->unique(ignoreRecord:true),
             Forms\Components\Select::make('team_id')
                 ->label('Organizacion')
+                ->preload()
                 ->relationship('team', 'name', fn ($query) => $query->where('status', 1))
                 ->disabled(fn (callable $get,$record) => $get('id') !== null ||  $record) // Desactivar campo si es vista edicion
                 ->reactive() 
@@ -49,6 +64,7 @@ class AssignmentResource extends Resource
 
             Forms\Components\Select::make('service_id')
                 ->label('Servicio')
+                ->preload()
                 ->relationship('service', 'name', fn ($query) => $query->where('status', 1))
                 ->disabled(fn (callable $get) => $get('id') !== null) // Desactivar campo si es vista edicion
                 ->reactive() 
@@ -116,7 +132,7 @@ class AssignmentResource extends Resource
     {
         // Obtener los valores de cada campo individualmente
         $serviceId = $get('service_id');
-        $teamId =  $get('parent_id');
+        $teamId =  $get('team_id');
         // Obtener los textos correspondientes para cada valor seleccionado
         $service = Service::find($serviceId)?->name ?? '';
         $team = Team::find($teamId)?->name ?? '';
@@ -126,6 +142,8 @@ class AssignmentResource extends Resource
 
         // Actualizar el campo de descripción con el valor generado
         $set('name', $name);
+        $set('slug', Str::slug( $name));
+
     }
 
     public static function table(Table $table): Table
@@ -133,16 +151,14 @@ class AssignmentResource extends Resource
         return $table
             ->columns([
                 
-                Tables\Columns\TextColumn::make('service.description')
+                Tables\Columns\TextColumn::make('service.name')
                     ->label('Servicio')
                     ->sortable()
-                    ->searchable()
-                    ,
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('team.name')
                     ->label('Equipo')
                     ->sortable()
-                    ->searchable()
-                    ,
+                    ->searchable(),
 
                     Tables\Columns\TextColumn::make('status')
                     ->label('Estatus')
