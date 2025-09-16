@@ -9,19 +9,11 @@ class Team extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'slug', 'status','team_type_id','team_id','status'];
+    protected $fillable = ['name', 'slug', 'status','contact'];
 
 
-
-    public function parentTeam()
-    {
-        return $this->belongsTo(Team::class, 'team_id');
-    }
-
-    public function subTeams()
-    {
-        return $this->hasMany(Team::class, 'team_id');
-    }
+    protected $casts = ['contact' => 'json'];
+  
 
     public function tasks()
     {

@@ -66,13 +66,13 @@ class TeamResource extends Resource
                     Forms\Components\Repeater::make('contact')
                         ->label('Información de Contacto')
                         ->schema([
-                                Forms\Components\Select::make('type')
+                            Forms\Components\Select::make('type')
                                 ->label('Tipo')
                                 ->options(collect(static::$CONTACTS)->mapWithKeys(fn($item, $key) => [$key => $item['name']]))
                                 ->default(fn () => array_key_first(static::$CONTACTS))
                                 ->live()
                                 ->required(),
-                                Forms\Components\TextInput::make('value')
+                            Forms\Components\TextInput::make('value')
                                 ->label('Valor')
                                 ->required()
                                 ->columnSpan(2)
@@ -94,7 +94,8 @@ class TeamResource extends Resource
                             });
 
                             return $state;
-                        }),
+                        })                    ->columnSpanFull()
+,
 
                 Forms\Components\ToggleButtons::make('status')
                     ->label('Estatus')
@@ -108,6 +109,7 @@ class TeamResource extends Resource
                         2 => 'warning',
                         3 => 'danger',
                     ])
+                    ->columnSpanFull()
                     ->grouped()
                     ->default(1)
                     ->reactive()

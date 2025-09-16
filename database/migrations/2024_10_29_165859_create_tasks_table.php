@@ -16,17 +16,14 @@ return new class extends Migration
             $table->foreignId('assignment_id')->constrained('assignments');
             $table->timestamp('send_at');
             $table->timestamp('certificated_at')->nullable();
-            $table->string('photos')->nullable();
-            $table->text('supervisor_comments')->nullable();
+            $table->json('photos')->nullable();
+            $table->json('photos_metadata')->nullable();
+            $table->foreignId('user_id')->constrained();
+            $table->text('user_comments')->nullable();
             $table->text('auditor_comments')->nullable();
-            $table->json('metadata')->nullable(); // Para almacenar datos adicionales como geolocalización
-            
-            $table->string('location')->nullable();
-            $table->decimal('lat', $precision = 10, $scale = 8)->nullable();
-            $table->decimal('lng', $precision = 11, $scale = 8)->nullable();
-            
-            
-            $table->tinyInteger('status')->coments('1: activo, 2: certificado, 3: aprobado, 4:rechazado','5:pausado','6:inactivo')->unsigned()->default(1);
+            $table->foreignId('auditor_id')->nullable()->constrained('users'); // Se asume que el 'auditor' también es un 'user'
+            $table->json('location')->nullable();
+            $table->tinyInteger('status')->comment('1: activo, 2: certificado, 3: aprobado, 4:rechazado, 5:pausado, 6:inactivo')->unsigned()->default(1);
             $table->timestamps();
             $table->softDeletes();
         });

@@ -52,17 +52,18 @@ class TaskResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Group::make([
-
-                    Forms\Components\DateTimePicker::make('send_at')
+                    Forms\Components\DatePicker::make('send_at')
+                        ->readOnly()
+                        ->label('Finalizado')
                         ->required()
                         ->default(Carbon::now()),
-                    Forms\Components\DateTimePicker::make('certificated_at'),
-
-
+                    Forms\Components\DatePicker::make('certificated_at')
+                        ->label('Certificado')
+                        ->readOnly(),
                     Forms\Components\FileUpload::make('photos')
                         ->label('Fotos')
                         ->multiple()
-                        ->directory('gestionServicios')
+                        ->directory('controlTareas')
                         ->columnSpanFull(),
                     Forms\Components\TextInput::make('location')
                         ->label('Dirección')
@@ -91,15 +92,17 @@ class TaskResource extends Resource
                     Forms\Components\TextInput::make('lng')
                         ->numeric()
                         ->readOnly(),
-                    Forms\Components\TextInput::make('supervisor_id')
-                        ->label('Supervisor')
-                        //Este Defaul solo debe estar en el panel de Usuario
+                    Forms\Components\TextInput::make('user_id')
+                        ->label('Ususario')
+                        ->columnSpanFull()
+                        ->readOnly()
                         ->default('')
                         ->readonly(),
                     
-                    
-                    Forms\Components\Textarea::make('supervisor_comments')
-                        ->label('Comentarios del Supervisor')
+                    Forms\Components\Textarea::make('user_comments')
+                        ->columnSpanFull()
+                        ->readOnly()
+                        ->label('Comentarios de Usuario')
                         ->readonly(),
                 ])
                 ->columns(2)
@@ -141,6 +144,11 @@ class TaskResource extends Resource
                 ])
                 ->disableOptionWhen(fn (string $value): bool => $value === 'nothing')
                 ->reactive()
+                ->afterStateUpdated(Function(Set $set) {
+                        $set('send_at', Carbon::now()->toDateString());
+                        $set('certificated_at', Carbon::now()->toDateString());
+                    }
+                 )
                 ->helperText(function ($component) {
                     return match (intval($component->getState())) {
                         0 => '⚠️ Esta tarea será borrada de la lista, y ya no podrá visualizarse',
@@ -149,7 +157,6 @@ class TaskResource extends Resource
                         3 => 'La tarea fue realizada correctamente',
                         4 => 'La tarea no cumple los estándares para su aprobación',
                         5 => 'Se requiere modificaciones para cumplir los estándares de aprobación',
-
                     };
                 })
                 ->grouped(),

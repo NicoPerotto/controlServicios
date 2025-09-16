@@ -18,22 +18,21 @@
             font-family: 'Roboto', sans-serif;
             overflow: hidden;
         }
-        /* Custom scrollbar for webkit browsers */
         .custom-scrollbar::-webkit-scrollbar {
             width: 8px;
         }
         .custom-scrollbar::-webkit-scrollbar-track {
-            background: #1f2937; /* gray-800 */
+            background: #1f2937;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #4b5563; /* gray-600 */
+            background: #4b5563;
             border-radius: 4px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #6b7280; /* gray-500 */
-            }
+            background: #6b7280;
+        }
         #map {
-            border-radius: 0.5rem; /* rounded-lg */
+            border-radius: 0.5rem;
         }
     </style>
 </head>
@@ -54,17 +53,15 @@
                     <input type="search" id="search-input" placeholder="Buscar entidad..." class="w-full px-4 py-2 text-gray-900 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <div id="search-results" class="absolute mt-1 w-full bg-white rounded-md shadow-lg z-10 hidden"></div>
                 </div>
-
+                <div>
+                    <label for="filter-service-type" class="block text-sm font-medium text-gray-300">Tipo de Servicio</label>
+                    <select id="filter-service-type" class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm text-white">
+                    </select>
+                </div>
                 <div class="space-y-3">
                     <div>
                         <label for="filter-space-category" class="block text-sm font-medium text-gray-300">Tipo de Espacio</label>
                         <select id="filter-space-category" class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm text-white">
-                            <option value="">Todos</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="filter-service-type" class="block text-sm font-medium text-gray-300">Tipo de Servicio</label>
-                        <select id="filter-service-type" class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm text-white">
                             <option value="">Todos</option>
                         </select>
                     </div>
@@ -91,19 +88,23 @@
                         <p id="entity-detail"></p>
                     </div>
                     <div>
+                        <h3 class="font-semibold text-gray-400">Tipo de Servicio</h3>
+                        <p id="entity-service-type"></p>
+                    </div>
+                    <div>
                         <h3 class="font-semibold text-gray-400">Categoría de Espacio</h3>
                         <p id="entity-space-category"></p>
                     </div>
                     <div>
-                        <h3 class="font-semibold text-gray-400">Servicios/Asignaciones</h3>
-                        <div id="entity-service-assignment-list" class="space-y-2 text-sm"></div>
+                        <h3 class="font-semibold text-gray-400">Asignación</h3>
+                        <div id="entity-service-assignment" class="space-y-2 text-sm"></div>
                     </div>
                 </div>
                 <div id="no-entity-selected" class="text-center text-gray-500 pt-10">
                     <p>Selecciona un marcador en el mapa o usa el buscador para ver los detalles.</p>
                 </div>
             </div>
-            <footer class="bottom-0 left-0 w-full p-4 bg-gray-800  shadow text-center dark:bg-gray-900 dark:border-gray-900">
+            <footer class="bottom-0 left-0 w-full p-4 bg-gray-800 shadow text-center dark:bg-gray-900 dark:border-gray-900">
                 <span class="text-sm text-gray-500 dark:text-gray-400">
                     <a href="#" class="hover:underline">Sistema Desarrollado por la Subsecretaría de Innovación</a>
                 </span>
@@ -129,233 +130,273 @@
             </svg>
             <span>Regresar</span>
         </a>
-        
     </div>
     
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const initialCoords = [-33.124379672313, -64.35009104486977];
-            const map = L.map('map').setView(initialCoords, 13);
-            let markersLayer = L.layerGroup().addTo(map);
-            let allEntities = [];
-            let filteredEntities = []; // Nueva variable para las entidades filtradas
-            const markers = {}; // Almacena marcadores por ID de entidad
+        const initialCoords = [-33.124379672313, -64.35009104486977];
+        const map = L.map('map').setView(initialCoords, 13);
+        let markersLayer = L.layerGroup().addTo(map);
+        let allEntities = [];
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            }).addTo(map);
+        const icons = {
+            'vigente': createIcon('green'),
+            'por_vencer': createIcon('orange'),
+            'vencido': createIcon('red'),
+            'sin_asignacion': createIcon('grey')
+        };
 
-            // Elementos del DOM
-            const infoPanel = document.getElementById('info-panel');
-            const openPanelBtn = document.getElementById('open-panel-btn');
-            const closePanelBtn = document.getElementById('close-panel-btn');
-            const searchInput = document.getElementById('search-input');
-            const searchResults = document.getElementById('search-results');
-            const entityDetails = document.getElementById('entity-details');
-            const noEntitySelected = document.getElementById('no-entity-selected');
-            const serviceAssignmentList = document.getElementById('entity-service-assignment-list');
 
-            // Selectores de filtro
-            const filterSpaceCategory = document.getElementById('filter-space-category');
-            const filterServiceType = document.getElementById('filter-service-type');
-            const filterTeamType = document.getElementById('filter-team-type');
-            const filterTeamName = document.getElementById('filter-team-name');
+        function createIcon(color) {
+            return new L.Icon({
+                iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${color}.png`,
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            });
+        }
+        const markers = {};
 
-            function showPanel() {
-                infoPanel.classList.remove('-translate-x-full');
-            }
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
 
-            function hidePanel() {
-                infoPanel.classList.add('-translate-x-full');
-            }
+        const infoPanel = document.getElementById('info-panel');
+        const openPanelBtn = document.getElementById('open-panel-btn');
+        const closePanelBtn = document.getElementById('close-panel-btn');
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+        const entityDetails = document.getElementById('entity-details');
+        const noEntitySelected = document.getElementById('no-entity-selected');
+        const serviceAssignmentInfo = document.getElementById('entity-service-assignment');
 
-            function showEntityDetails(entity) {
-                document.getElementById('entity-name').textContent = entity.detail || 'Sin detalle';
-                document.getElementById('entity-detail').textContent = entity.detail || 'No disponible';
-                document.getElementById('entity-space-category').textContent = entity.spaceCategory || 'No disponible';
-                
-                serviceAssignmentList.innerHTML = ''; // Limpiar lista anterior
+        const filterSpaceCategory = document.getElementById('filter-space-category');
+        const filterServiceType = document.getElementById('filter-service-type');
+        const filterTeamType = document.getElementById('filter-team-type');
+        const filterTeamName = document.getElementById('filter-team-name');
 
-                if (entity.serviceAssignment && entity.serviceAssignment.length > 0) {
-                    entity.serviceAssignment.forEach(item => {
-                        const div = document.createElement('div');
-                        div.className = 'bg-gray-700 p-2 rounded-md';
+        function showPanel() {
+            infoPanel.classList.remove('-translate-x-full');
+        }
 
-                        let content = `<p><strong class="text-blue-300">Servicio/Asignación:</strong> ${item.name || 'N/A'}</p>`;
-                        if (item.serviceType) {
-                            content += `<p><strong class="text-blue-300">Tipo de Servicio:</strong> ${item.serviceType}</p>`;
-                        }
-                        if (item.teamName !== false && item.teamName !== null && item.teamName !== undefined) {
-                            content += `<p><strong class="text-blue-300">Nombre del Equipo:</strong> ${item.teamName}</p>`;
-                        }
-                        if (item.teamType !== false && item.teamType !== null && item.teamType !== undefined) {
-                            content += `<p><strong class="text-blue-300">Tipo de Equipo:</strong> ${item.teamType}</p>`;
-                        }
-                        div.innerHTML = content;
-                        serviceAssignmentList.appendChild(div);
-                    });
-                } else {
-                    serviceAssignmentList.innerHTML = '<p>No hay servicios/asignaciones disponibles.</p>';
+        function hidePanel() {
+            infoPanel.classList.add('-translate-x-full');
+        }
+
+        function showEntityDetails(entity) {
+            document.getElementById('entity-name').textContent = entity.detail || 'Sin detalle';
+            document.getElementById('entity-detail').textContent = entity.detail || 'No disponible';
+            document.getElementById('entity-space-category').textContent = entity.spaceCategory || 'No disponible';
+            document.getElementById('entity-service-type').textContent = entity.serviceType || 'No disponible';
+            
+            serviceAssignmentInfo.innerHTML = '';
+            const assignment = entity.serviceAssignment;
+
+            if (assignment) {
+                const div = document.createElement('div');
+                div.className = 'bg-gray-700 p-2 rounded-md';
+
+                let content = `<p><strong class="text-blue-300">Asignación:</strong> ${assignment.name || 'N/A'}</p>`;
+                if (assignment.teamName !== false && assignment.teamName !== null && assignment.teamName !== undefined) {
+                    content += `<p><strong class="text-blue-300">Nombre del Equipo:</strong> ${assignment.teamName}</p>`;
                 }
-
-                entityDetails.classList.remove('hidden');
-                noEntitySelected.classList.add('hidden');
-                showPanel();
-            }
-
-            function setupMarkers(entitiesToDisplay) {
-                markersLayer.clearLayers();
-                if (!Array.isArray(entitiesToDisplay)) return;
-                
-                entitiesToDisplay.forEach(entity => {
-                    if (entity && entity.id && entity.latitude && entity.longitude) {
-                        const marker = L.marker([entity.latitude, entity.longitude]);
-                        marker.on('click', () => {
-                            showEntityDetails(entity);
-                        });
-                        markers[entity.id] = marker; 
-                        marker.addTo(markersLayer);
-                    }
-                });
-            }
-
-            function populateFilters() {
-                const spaceCategories = new Set();
-                const serviceTypes = new Set();
-                const teamTypes = new Set();
-                const teamNames = new Set();
-
-                allEntities.forEach(entity => {
-                    if (entity.spaceCategory) {
-                        spaceCategories.add(entity.spaceCategory);
-                    }
-                    if (entity.serviceAssignment) {
-                        entity.serviceAssignment.forEach(sa => {
-                            if (sa.serviceType) {
-                                serviceTypes.add(sa.serviceType);
-                            }
-                            if (sa.teamType !== false && sa.teamType !== null && sa.teamType !== undefined) {
-                                teamTypes.add(sa.teamType);
-                            }
-                            if (sa.teamName !== false && sa.teamName !== null && sa.teamName !== undefined) {
-                                teamNames.add(sa.teamName);
-                            }
-                        });
-                    }
-                });
-
-                // Limpiar y poblar los selectores
-                filterSpaceCategory.innerHTML = '<option value="">Todos</option>';
-                Array.from(spaceCategories).sort().forEach(cat => {
-                    filterSpaceCategory.innerHTML += `<option value="${cat}">${cat}</option>`;
-                });
-
-                filterServiceType.innerHTML = '<option value="">Todos</option>';
-                Array.from(serviceTypes).sort().forEach(type => {
-                    filterServiceType.innerHTML += `<option value="${type}">${type}</option>`;
-                });
-
-                filterTeamType.innerHTML = '<option value="">Todos</option>';
-                Array.from(teamTypes).sort().forEach(type => {
-                    filterTeamType.innerHTML += `<option value="${type}">${type}</option>`;
-                });
-
-                filterTeamName.innerHTML = '<option value="">Todos</option>';
-                Array.from(teamNames).sort().forEach(name => {
-                    filterTeamName.innerHTML += `<option value="${name}">${name}</option>`;
-                });
-            }
-
-            function applyFiltersAndSearch() {
-                const searchTerm = searchInput.value.toLowerCase();
-                const selectedSpaceCategory = filterSpaceCategory.value;
-                const selectedServiceType = filterServiceType.value;
-                const selectedTeamType = filterTeamType.value;
-                const selectedTeamName = filterTeamName.value;
-
-                filteredEntities = allEntities.filter(entity => {
-                    const matchesSearch = 
-                        (entity.detail && entity.detail.toLowerCase().includes(searchTerm)) ||
-                        (entity.spaceCategory && entity.spaceCategory.toLowerCase().includes(searchTerm)) ||
-                        (entity.serviceAssignment && entity.serviceAssignment.some(sa => 
-                            (sa.name && sa.name.toLowerCase().includes(searchTerm)) ||
-                            (sa.serviceType && sa.serviceType.toLowerCase().includes(searchTerm)) ||
-                            (sa.teamName && sa.teamName !== false && sa.teamName.toLowerCase().includes(searchTerm)) ||
-                            (sa.teamType && sa.teamType !== false && sa.teamType.toLowerCase().includes(searchTerm))
-                        ));
-
-                    const matchesSpaceCategory = !selectedSpaceCategory || (entity.spaceCategory && entity.spaceCategory === selectedSpaceCategory);
-
-                    const matchesServiceType = !selectedServiceType || (entity.serviceAssignment && entity.serviceAssignment.some(sa => sa.serviceType === selectedServiceType));
-                    
-                    const matchesTeamType = !selectedTeamType || (entity.serviceAssignment && entity.serviceAssignment.some(sa => sa.teamType === selectedTeamType));
-
-                    const matchesTeamName = !selectedTeamName || (entity.serviceAssignment && entity.serviceAssignment.some(sa => sa.teamName === selectedTeamName));
-
-                    return matchesSearch && matchesSpaceCategory && matchesServiceType && matchesTeamType && matchesTeamName;
-                });
-
-                setupMarkers(filteredEntities);
-                updateSearchResults(searchTerm, filteredEntities); // Actualizar resultados de búsqueda con las entidades filtradas
-            }
-
-            function updateSearchResults(searchTerm, entitiesToDisplay) {
-                searchResults.innerHTML = '';
-                if (searchTerm.length === 0 || entitiesToDisplay.length === 0) {
-                    searchResults.classList.add('hidden');
-                    return;
+                if (assignment.teamType !== false && assignment.teamType !== null && assignment.teamType !== undefined) {
+                    content += `<p><strong class="text-blue-300">Tipo de Equipo:</strong> ${assignment.teamType}</p>`;
                 }
+                if (assignment.lastTaskState) {
+                    content += `<p><strong class="text-blue-300">Estado de la Tarea:</strong> ${assignment.lastTaskState}</p>`;
+                }
+                
+                div.innerHTML = content;
+                serviceAssignmentInfo.appendChild(div);
+            } else {
+                serviceAssignmentInfo.innerHTML = '<p>No hay asignaciones disponibles.</p>';
+            }
 
-                entitiesToDisplay.forEach(entity => {
-                    const resultItem = document.createElement('div');
-                    resultItem.className = 'p-2 text-gray-800 cursor-pointer hover:bg-gray-200';
-                    resultItem.textContent = entity.detail;
-                    resultItem.onclick = () => {
-                        const marker = markers[entity.id];
-                        if (marker) {
-                            map.setView(marker.getLatLng(), 16);
-                        }
+            entityDetails.classList.remove('hidden');
+            noEntitySelected.classList.add('hidden');
+            showPanel();
+        }
+
+        /*function setupMarkers(entitiesToDisplay) {
+            markersLayer.clearLayers();
+            if (!Array.isArray(entitiesToDisplay)) return;
+            
+            entitiesToDisplay.forEach(entity => {
+                if (entity && entity.id && entity.latitude && entity.longitude) {
+                    const marker = L.marker([entity.latitude, entity.longitude]);
+                    marker.on('click', () => {
                         showEntityDetails(entity);
-                        searchInput.value = entity.detail;
-                        searchResults.classList.add('hidden');
-                    };
-                    searchResults.appendChild(resultItem);
-                });
-                searchResults.classList.remove('hidden');
-            }
+                    });
+                    markers[entity.id] = marker;
+                    marker.addTo(markersLayer);
+                }
+            });
+        }*/
 
 
-            // Event Listeners
-            openPanelBtn.addEventListener('click', showPanel);
-            closePanelBtn.addEventListener('click', hidePanel);
-            searchInput.addEventListener('input', applyFiltersAndSearch); 
-            filterSpaceCategory.addEventListener('change', applyFiltersAndSearch);
-            filterServiceType.addEventListener('change', applyFiltersAndSearch);
-            filterTeamType.addEventListener('change', applyFiltersAndSearch);
-            filterTeamName.addEventListener('change', applyFiltersAndSearch);
+        function setupMarkers(entitiesToDisplay) {
+            markersLayer.clearLayers();
+            if (!Array.isArray(entitiesToDisplay)) return;
+            
+            entitiesToDisplay.forEach(entity => {
+                if (entity && entity.id && entity.latitude && entity.longitude) {
+                    const markerIcon = entity.serviceAssignment ? icons[entity.serviceAssignment.lastTaskState] : icons['sin_asignacion'];
+                    
+                    const marker = L.marker([entity.latitude, entity.longitude], {
+                        icon: markerIcon
+                    });
 
-            document.addEventListener('click', function(event) {
-                const isClickInsideSearch = searchInput.contains(event.target) || searchResults.contains(event.target);
-                if (!isClickInsideSearch) {
-                    searchResults.classList.add('hidden');
+                    marker.on('click', () => {
+                        showEntityDetails(entity);
+                    });
+                    markers[entity.id] = marker;
+                    marker.addTo(markersLayer);
+                }
+            });
+        }
+
+        function getInitialSelectedServiceType() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('serviceType');
+        }
+
+        function populateFilters() {
+            const spaceCategories = new Set();
+            const serviceTypes = new Set();
+            const teamTypes = new Set();
+            const teamNames = new Set();
+            const serviceTypeSlugs = new Set();
+
+            allEntities.forEach(entity => {
+                if (entity.spaceCategory) spaceCategories.add(entity.spaceCategory);
+                if (entity.serviceType) serviceTypes.add(entity.serviceType);
+                if (entity.serviceTypeSlug) serviceTypeSlugs.add(entity.serviceTypeSlug);
+                
+                const assignment = entity.serviceAssignment;
+                if (assignment) {
+                    if (assignment.teamType !== false && assignment.teamType !== null && assignment.teamType !== undefined) {
+                        teamTypes.add(assignment.teamType);
+                    }
+                    if (assignment.teamName !== false && assignment.teamName !== null && assignment.teamName !== undefined) {
+                        teamNames.add(assignment.teamName);
+                    }
                 }
             });
 
-            // Carga inicial
-            try {
-                const entitiesData = document.getElementById('map').dataset.entities;
-                if (entitiesData) {
-                    allEntities = JSON.parse(entitiesData);
-                    console.log('Array de entidades cargadas:', allEntities); 
-                    populateFilters(); // Poblar los filtros al cargar las entidades
-                    applyFiltersAndSearch(); // Aplicar filtros iniciales y mostrar marcadores
+            function updateSelect(selectElement, optionsSet, includeAll = true) {
+                selectElement.innerHTML = '';
+                if (includeAll) {
+                    selectElement.innerHTML += '<option value="">Todos</option>';
                 }
-            } catch (e) {
-                console.error("Error al procesar los datos de las entidades:", e);
+                Array.from(optionsSet).sort().forEach(option => {
+                    selectElement.innerHTML += `<option value="${option}">${option}</option>`;
+                });
             }
+
+            updateSelect(filterSpaceCategory, spaceCategories);
+            updateSelect(filterServiceType, serviceTypes, false); // Sin "Todos"
+            updateSelect(filterTeamType, teamTypes);
+            updateSelect(filterTeamName, teamNames);
+
+            // Seleccionar la opción de serviceType si existe en la URL
+            const initialServiceTypeSlug = getInitialSelectedServiceType();
+            if (initialServiceTypeSlug) {
+                const selectedOption = Array.from(filterServiceType.options).find(option => {
+                    const entity = allEntities.find(e => e.serviceType === option.value);
+                    return entity && entity.serviceTypeSlug === initialServiceTypeSlug;
+                });
+                if (selectedOption) {
+                    filterServiceType.value = selectedOption.value;
+                }
+            }
+        }
+
+        function applyFiltersAndSearch() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const selectedSpaceCategory = filterSpaceCategory.value;
+            const selectedServiceType = filterServiceType.value;
+            const selectedTeamType = filterTeamType.value;
+            const selectedTeamName = filterTeamName.value;
+
+            const filteredEntities = allEntities.filter(entity => {
+                const assignment = entity.serviceAssignment;
+                
+                const matchesSearch = 
+                    (entity.detail && entity.detail.toLowerCase().includes(searchTerm)) ||
+                    (entity.spaceCategory && entity.spaceCategory.toLowerCase().includes(searchTerm)) ||
+                    (entity.serviceType && entity.serviceType.toLowerCase().includes(searchTerm)) ||
+                    (assignment && assignment.name && assignment.name.toLowerCase().includes(searchTerm)) ||
+                    (assignment && assignment.teamName !== false && assignment.teamName && assignment.teamName.toLowerCase().includes(searchTerm)) ||
+                    (assignment && assignment.teamType !== false && assignment.teamType && assignment.teamType.toLowerCase().includes(searchTerm));
+
+                const matchesSpaceCategory = !selectedSpaceCategory || (entity.spaceCategory && entity.spaceCategory === selectedSpaceCategory);
+                const matchesServiceType = !selectedServiceType || (entity.serviceType && entity.serviceType === selectedServiceType);
+                const matchesTeamType = !selectedTeamType || (assignment && assignment.teamType === selectedTeamType);
+                const matchesTeamName = !selectedTeamName || (assignment && assignment.teamName === selectedTeamName);
+
+                return matchesSearch && matchesSpaceCategory && matchesServiceType && matchesTeamType && matchesTeamName;
+            });
+
+            setupMarkers(filteredEntities);
+            updateSearchResults(searchTerm, filteredEntities);
+        }
+
+        function updateSearchResults(searchTerm, entitiesToDisplay) {
+            searchResults.innerHTML = '';
+            if (searchTerm.length === 0 || entitiesToDisplay.length === 0) {
+                searchResults.classList.add('hidden');
+                return;
+            }
+
+            entitiesToDisplay.forEach(entity => {
+                const resultItem = document.createElement('div');
+                resultItem.className = 'p-2 text-gray-800 cursor-pointer hover:bg-gray-200';
+                resultItem.textContent = entity.detail;
+                resultItem.onclick = () => {
+                    const marker = markers[entity.id];
+                    if (marker) {
+                        map.setView(marker.getLatLng(), 16);
+                    }
+                    showEntityDetails(entity);
+                    searchInput.value = entity.detail;
+                    searchResults.classList.add('hidden');
+                };
+                searchResults.appendChild(resultItem);
+            });
+            searchResults.classList.remove('hidden');
+        }
+
+        openPanelBtn.addEventListener('click', showPanel);
+        closePanelBtn.addEventListener('click', hidePanel);
+        searchInput.addEventListener('input', applyFiltersAndSearch);
+        filterSpaceCategory.addEventListener('change', applyFiltersAndSearch);
+        filterServiceType.addEventListener('change', applyFiltersAndSearch);
+        filterTeamType.addEventListener('change', applyFiltersAndSearch);
+        filterTeamName.addEventListener('change', applyFiltersAndSearch);
+
+        document.addEventListener('click', function(event) {
+            const isClickInsideSearch = searchInput.contains(event.target) || searchResults.contains(event.target);
+            if (!isClickInsideSearch) {
+                searchResults.classList.add('hidden');
+            }
+        });
+
+        try {
+            const entitiesData = document.getElementById('map').dataset.entities;
+            if (entitiesData) {
+                allEntities = JSON.parse(entitiesData);
+                populateFilters();
+                applyFiltersAndSearch();
+            }
+        } catch (e) {
+            console.error("Error al procesar los datos de las entidades:", e);
+        }
         });
     </script>
 </body>

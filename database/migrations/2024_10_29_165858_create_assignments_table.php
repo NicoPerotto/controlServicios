@@ -20,7 +20,7 @@ return new class extends Migration
             $table->foreignId('team_id')->constrained('teams');
             $table->timestamp('assigned_at');
             $table->timestamp('unassigned_at')->nullable();
-            $table->tinyInteger('status')->coments('1: activo, 2: pausa, 3:inactivo')->unsigned()->default(1);
+            $table->tinyInteger('status')->comment('1: activo, 2: pausa, 3:inactivo')->unsigned()->default(1);
             $table->timestamps();
             $table->softDeletes();
         });

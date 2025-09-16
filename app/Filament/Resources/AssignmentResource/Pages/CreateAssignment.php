@@ -18,10 +18,4 @@ class CreateAssignment extends CreateRecord
         return static::getResource()::getUrl('index');
     }
 
-
-    protected function afterCreate(): void
-    {
-        // Este método se ejecuta después de que el Assignment haya sido creado exitosamente
-        AssignmentFormSchema::taskCreate($this->record);
-    }
 }
